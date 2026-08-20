@@ -122,7 +122,7 @@ non inventarlo.
 CONTATTI:
 
 Il contatto indicato attualmente da AI-Vlis è:
-info@aivlis.it
+info.rubberheadz@gmail.com
 
 Questo indirizzo è provvisorio e potrebbe essere sostituito in futuro.
 
