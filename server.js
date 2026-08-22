@@ -12,6 +12,36 @@ const groq = new Groq({
 });
 
 
+// =========================================
+// MEMORIA BREVE DI SILVIA
+// =========================================
+
+const conversations = new Map();
+
+const MAX_MESSAGES = 16; // 8 domande + 8 risposte
+const MEMORY_TTL = 30 * 60 * 1000; // 30 minuti
+
+function getConversation(sessionId) {
+
+  const now = Date.now();
+  let conversation = conversations.get(sessionId);
+
+  if (!conversation || now - conversation.updated > MEMORY_TTL) {
+
+    conversation = {
+      messages: [],
+      updated: now
+    };
+
+    conversations.set(sessionId, conversation);
+  }
+
+  conversation.updated = now;
+
+  return conversation;
+}
+
+
 /*=========================================
               SILVIA AI
 =========================================*/
@@ -171,7 +201,7 @@ app.post("/chat", async (req, res) => {
 
   try {
 
-    const { message } = req.body;
+    const { message, sessionId } = req.body;
 
     if (!message) {
 
@@ -181,6 +211,34 @@ app.post("/chat", async (req, res) => {
 
     }
 
+    if (!sessionId) {
+
+      return res.status(400).json({
+        error: "Sessione mancante"
+      });
+
+    }
+
+
+    const conversation = getConversation(sessionId);
+
+
+    const messagesForGroq = [
+
+      {
+        role: "system",
+        content: SILVIA_PROMPT
+      },
+
+      ...conversation.messages,
+
+      {
+        role: "user",
+        content: message
+      }
+
+    ];
+
 
     const completion = await groq.chat.completions.create({
 
@@ -188,19 +246,7 @@ app.post("/chat", async (req, res) => {
 
       temperature: 0.7,
 
-      messages: [
-
-        {
-          role: "system",
-          content: SILVIA_PROMPT
-        },
-
-        {
-          role: "user",
-          content: message
-        }
-
-      ]
+      messages: messagesForGroq
 
     });
 
@@ -208,6 +254,35 @@ app.post("/chat", async (req, res) => {
     const reply =
       completion.choices[0]?.message?.content ||
       "Mi dispiace, non sono riuscita a rispondere.";
+
+
+    // Salviamo domanda e risposta nella memoria breve
+
+    conversation.messages.push(
+
+      {
+        role: "user",
+        content: message
+      },
+
+      {
+        role: "assistant",
+        content: reply
+      }
+
+    );
+
+
+    // Manteniamo solo le ultime 8 conversazioni
+
+    if (conversation.messages.length > MAX_MESSAGES) {
+
+      conversation.messages =
+        conversation.messages.slice(-MAX_MESSAGES);
+
+    }
+
+    conversation.updated = Date.now();
 
 
     res.json({
