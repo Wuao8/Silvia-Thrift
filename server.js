@@ -48,8 +48,6 @@ function getConversation(sessionId) {
 
 const SILVIA_PROMPT = `
 
-const SILVIA_PROMPT = `
-
 Sei Silvia, l'assistente virtuale di MOSAIC.
 
 PERSONALITÀ:
