@@ -1,1 +1,230 @@
 
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silvia Thrift</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 30px 16px;
+    background: #101214;
+    color: #e8e8e8;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 760px;
+    margin: auto;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 35px;
+}
+
+.robot {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #292832;
+}
+
+h1 {
+    margin: 0;
+    font-size: 27px;
+    letter-spacing: 3px;
+}
+
+.subtitle {
+    color: #aaa;
+    font-size: 12px;
+    letter-spacing: 2px;
+    margin-top: 6px;
+}
+
+.status {
+    color: #8cba9a;
+    font-size: 11px;
+    margin-top: 7px;
+}
+
+.section {
+    color: #999;
+    font-size: 11px;
+    letter-spacing: 2px;
+    margin-bottom: 14px;
+}
+
+.product {
+    background: #1c2023;
+    border: 1px solid #303438;
+    border-radius: 8px;
+    padding: 20px;
+}
+
+.product img {
+    width: 100%;
+    max-height: 340px;
+    object-fit: contain;
+    border-radius: 5px;
+    margin-bottom: 18px;
+}
+
+.product h2 {
+    font-size: 21px;
+    margin: 5px 0 15px;
+}
+
+.price {
+    color: #8cba9a;
+    font-size: 30px;
+    font-weight: bold;
+}
+
+.condition {
+    color: #8cba9a;
+    font-size: 11px;
+    margin-top: 12px;
+}
+
+.explanation {
+    line-height: 1.6;
+    color: #ccc;
+    margin-top: 20px;
+    font-size: 14px;
+}
+
+.market {
+    color: #aaa;
+    font-size: 13px;
+    margin-top: 12px;
+}
+
+.link {
+    display: block;
+    text-align: center;
+    padding: 15px;
+    margin-top: 24px;
+    border: 1px solid #777;
+    color: white;
+    text-decoration: none;
+    letter-spacing: 1px;
+    font-size: 12px;
+}
+
+.empty {
+    background: #1c2023;
+    padding: 35px 20px;
+    text-align: center;
+    border: 1px solid #303438;
+    border-radius: 8px;
+    line-height: 1.7;
+}
+
+.empty img {
+    width: 110px;
+    height: 110px;
+    object-fit: contain;
+}
+
+footer {
+    color: #666;
+    text-align: center;
+    font-size: 10px;
+    margin-top: 45px;
+}
+
+@media(max-width:480px) {
+    body { padding: 22px 14px; }
+    h1 { font-size: 23px; }
+    .robot { width: 65px; height: 65px; }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+    <img class="robot" src="robot.png" alt="Silvia">
+    <div>
+        <h1>SILVIA</h1>
+        <div class="subtitle">THRIFT · AI DISCOVERY</div>
+        <div class="status">● SYSTEM ONLINE</div>
+    </div>
+</header>
+
+<div class="section">TODAY'S DISCOVERY</div>
+
+<main id="content">
+    <div class="empty">Caricamento della dritta...</div>
+</main>
+
+<footer>
+    GALATEA · SILVIA THRIFT · 2026
+</footer>
+
+</div>
+
+<script>
+async function loadDiscovery() {
+    const content = document.getElementById("content");
+
+    try {
+        const response = await fetch("/api/today");
+        if (!response.ok) throw new Error("Errore");
+
+        const data = await response.json();
+
+        if (data.status !== "success") {
+            content.innerHTML = `
+                <div class="empty">
+                    <img src="robot-sad.png" alt="Silvia triste">
+                    <p>Oggi non ho trovato niente di interessante,
+                    ma sicuramente domani andrà meglio!</p>
+                </div>`;
+            return;
+        }
+
+        content.innerHTML = `
+            <div class="product">
+                <img src="${safe(data.image)}" alt="Prodotto">
+                <h2>${safe(data.title)}</h2>
+                <div class="price">${safe(data.price)}</div>
+                <div class="condition">CONDIZIONE: NUOVO</div>
+                <div class="explanation">${safe(data.reason)}</div>
+                <div class="market">${safe(data.market_value || "")}</div>
+                <a class="link" href="${safe(data.url)}"
+                   target="_blank" rel="noopener">
+                   APRI INSERZIONE EBAY ↗
+                </a>
+            </div>`;
+    } catch (error) {
+        content.innerHTML = `
+            <div class="empty">
+                Silvia non riesce a collegarsi al server.
+                Riprova più tardi.
+            </div>`;
+    }
+}
+
+function safe(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({
+        "&":"&amp;", "<":"&lt;", ">":"&gt;",
+        '"':"&quot;", "'":"&#39;"
+    }[c]));
+}
+
+loadDiscovery();
+</script>
+</body>
+</html>
+
