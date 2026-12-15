@@ -272,6 +272,7 @@ app.get("/api/ebay/category-audit", async (req, res) => {
     }
 
     const categories = countLeafCategories(tree.rootCategoryNode);
+    const parents = getParentCategories(tree.rootCategoryNode);
 
     res.json({
       status: "success",
@@ -279,6 +280,7 @@ app.get("/api/ebay/category-audit", async (req, res) => {
       categoryTreeId: treeInfo.categoryTreeId,
       categoryTreeVersion: treeInfo.categoryTreeVersion,
       totalLeafCategories: categories.length,
+      sampleParentCategories: parents.slice(0, 40),
       sampleCategories: categories.slice(0, 30)
     });
 
@@ -289,6 +291,27 @@ app.get("/api/ebay/category-audit", async (req, res) => {
     });
   }
 });
+
+
+function getParentCategories(node, result = []) {
+  if (!node) return result;
+
+  const children = node.childCategoryTreeNodes || [];
+
+  if (node.category && children.length > 0) {
+    result.push({
+      id: node.category.categoryId,
+      name: node.category.categoryName,
+      subcategories: children.length
+    });
+  }
+
+  for (const child of children) {
+    getParentCategories(child, result);
+  }
+
+  return result;
+}
 
 
 // =====================================
