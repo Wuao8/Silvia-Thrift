@@ -169,7 +169,7 @@ app.get("/api/ebay/test-search", async (req, res) => {
     searchUrl.searchParams.set("limit", "10");
     searchUrl.searchParams.set("category_ids", "3265");
     searchUrl.searchParams.set("fieldgroups", "CATEGORY_REFINEMENTS,MATCHING_ITEMS");
-    searchUrl.searchParams.set("filter", "conditions:{NEW}");
+    searchUrl.searchParams.set("filter", "conditionIds:{1000}");
 
     const response = await fetch(searchUrl, {
       headers: {
