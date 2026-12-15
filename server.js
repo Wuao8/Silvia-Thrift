@@ -166,7 +166,9 @@ app.get("/api/ebay/test-search", async (req, res) => {
     );
 
     searchUrl.searchParams.set("q", keyword);
-    searchUrl.searchParams.set("limit", "3");
+    searchUrl.searchParams.set("limit", "10");
+    searchUrl.searchParams.set("category_ids", "1313");
+    searchUrl.searchParams.set("fieldgroups", "CATEGORY_REFINEMENTS");
     searchUrl.searchParams.set("filter", "conditions:{NEW}");
 
     const response = await fetch(searchUrl, {
@@ -199,6 +201,7 @@ app.get("/api/ebay/test-search", async (req, res) => {
     res.json({
       status: "success",
       service: "eBay Browse API",
+      categoryDistributions: data.refinement?.categoryDistributions || [],
       total: data.total || 0,
       items
     });
