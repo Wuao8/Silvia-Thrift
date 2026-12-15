@@ -212,6 +212,85 @@ app.get("/api/ebay/test-search", async (req, res) => {
   }
 });
 
+
+function countLeafCategories(node, result = []) {
+  if (!node) return result;
+
+  if (node.leafCategoryTreeNode && node.category) {
+    result.push({
+      id: node.category.categoryId,
+      name: node.category.categoryName
+    });
+  }
+
+  for (const child of node.childCategoryTreeNodes || []) {
+    countLeafCategories(child, result);
+  }
+
+  return result;
+}
+
+app.get("/api/ebay/category-audit", async (req, res) => {
+  if (!validTestKey(req)) {
+    return res.status(401).json({
+      error: "Accesso non autorizzato"
+    });
+  }
+
+  try {
+    const token = await getEbayToken();
+
+    const treeResponse = await fetch(
+      "https://api.ebay.com/commerce/taxonomy/v1/get_default_category_tree_id?marketplace_id=EBAY_IT",
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }
+    );
+
+    const treeInfo = await treeResponse.json();
+
+    if (!treeResponse.ok) {
+      return res.status(treeResponse.status).json(treeInfo);
+    }
+
+    const response = await fetch(
+      `https://api.ebay.com/commerce/taxonomy/v1/category_tree/${treeInfo.categoryTreeId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Accept-Encoding": "gzip"
+        }
+      }
+    );
+
+    const tree = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json(tree);
+    }
+
+    const categories = countLeafCategories(tree.rootCategoryNode);
+
+    res.json({
+      status: "success",
+      marketplace: "EBAY_IT",
+      categoryTreeId: treeInfo.categoryTreeId,
+      categoryTreeVersion: treeInfo.categoryTreeVersion,
+      totalLeafCategories: categories.length,
+      sampleCategories: categories.slice(0, 30)
+    });
+
+  } catch (error) {
+    console.error("Category audit:", error.message);
+    res.status(500).json({
+      error: "Errore durante il censimento categorie"
+    });
+  }
+});
+
+
 // =====================================
 // SERVER
 // =====================================
