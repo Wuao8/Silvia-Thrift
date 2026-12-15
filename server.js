@@ -167,7 +167,7 @@ app.get("/api/ebay/test-search", async (req, res) => {
 
     searchUrl.searchParams.set("q", keyword);
     searchUrl.searchParams.set("limit", "10");
-    searchUrl.searchParams.set("category_ids", "1313");
+    searchUrl.searchParams.set("category_ids", "3265");
     searchUrl.searchParams.set("fieldgroups", "CATEGORY_REFINEMENTS,MATCHING_ITEMS");
     searchUrl.searchParams.set("filter", "conditions:{NEW}");
 
