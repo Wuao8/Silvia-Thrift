@@ -3,7 +3,7 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 const app = express();
 
@@ -21,7 +21,6 @@ app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
-// Stato del server
 app.get("/api/health", (req, res) => {
   res.json({
     status: "online",
@@ -29,14 +28,11 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Dritta del giorno
 app.get("/api/today", async (req, res) => {
   try {
     const file = path.join(__dirname, "public", "daily.json");
     const data = await readFile(file, "utf8");
-
     res.json(JSON.parse(data));
-
   } catch (error) {
     if (error.code === "ENOENT") {
       return res.json({
@@ -53,13 +49,12 @@ app.get("/api/today", async (req, res) => {
 });
 
 // =====================================
-// EBAY MARKETPLACE ACCOUNT DELETION
+// EBAY ACCOUNT DELETION
 // =====================================
 
 const EBAY_ENDPOINT = process.env.EBAY_DELETION_ENDPOINT;
 const EBAY_TOKEN = process.env.EBAY_DELETION_TOKEN;
 
-// Verifica endpoint richiesta da eBay
 app.get("/api/ebay/deletion", (req, res) => {
   const challengeCode = req.query.challenge_code;
 
@@ -73,20 +68,148 @@ app.get("/api/ebay/deletion", (req, res) => {
     .update(challengeCode + EBAY_TOKEN + EBAY_ENDPOINT)
     .digest("hex");
 
-  res.status(200).json({
-    challengeResponse
-  });
+  res.status(200).json({ challengeResponse });
 });
 
-// Ricezione notifiche eBay
+// NOTA: completare la verifica della firma X-EBAY-SIGNATURE
+// prima di considerare operativo questo webhook.
 app.post("/api/ebay/deletion", (req, res) => {
-  console.log("Notifica Marketplace Account Deletion ricevuta.");
-
-  // Non salviamo i dati personali contenuti nella notifica.
-  // L'eventuale gestione delle cancellazioni va effettuata
-  // dopo la verifica della firma eBay.
-
+  console.log("Notifica eBay ricevuta.");
   res.sendStatus(200);
+});
+
+// =====================================
+// EBAY OAUTH
+// =====================================
+
+let ebayAccessToken = null;
+let ebayTokenExpiresAt = 0;
+
+async function getEbayToken() {
+  if (ebayAccessToken && Date.now() < ebayTokenExpiresAt) {
+    return ebayAccessToken;
+  }
+
+  const appId = process.env.EBAY_APP_ID;
+  const certId = process.env.EBAY_CERT_ID;
+
+  if (!appId || !certId) {
+    throw new Error("Credenziali eBay mancanti");
+  }
+
+  const credentials = Buffer
+    .from(`${appId}:${certId}`)
+    .toString("base64");
+
+  const response = await fetch(
+    "https://api.ebay.com/identity/v1/oauth2/token",
+    {
+      method: "POST",
+      headers: {
+        "Authorization": `Basic ${credentials}`,
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+        scope: "https://api.ebay.com/oauth/api_scope"
+      })
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    console.error("Errore OAuth eBay:", data);
+    throw new Error("Autenticazione eBay non riuscita");
+  }
+
+  ebayAccessToken = data.access_token;
+  ebayTokenExpiresAt = Date.now() + (data.expires_in - 120) * 1000;
+
+  return ebayAccessToken;
+}
+
+// =====================================
+// EBAY BROWSE API - TEST SEARCH
+// =====================================
+
+function validTestKey(req) {
+  const expected = process.env.EBAY_TEST_KEY;
+  const supplied = req.headers["x-test-key"];
+
+  if (!expected || typeof supplied !== "string") {
+    return false;
+  }
+
+  const a = Buffer.from(expected);
+  const b = Buffer.from(supplied);
+
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+app.get("/api/ebay/test-search", async (req, res) => {
+  if (!validTestKey(req)) {
+    return res.status(401).json({
+      error: "Accesso non autorizzato"
+    });
+  }
+
+  try {
+    const token = await getEbayToken();
+
+    const keyword = String(req.query.q || "orologio")
+      .trim()
+      .slice(0, 100);
+
+    const searchUrl = new URL(
+      "https://api.ebay.com/buy/browse/v1/item_summary/search"
+    );
+
+    searchUrl.searchParams.set("q", keyword);
+    searchUrl.searchParams.set("limit", "3");
+    searchUrl.searchParams.set("filter", "conditions:{NEW}");
+
+    const response = await fetch(searchUrl, {
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "X-EBAY-C-MARKETPLACE-ID": "EBAY_IT",
+        "Accept": "application/json"
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error("Errore Browse API:", data);
+
+      return res.status(response.status).json({
+        error: "Ricerca eBay non riuscita",
+        ebayErrors: data.errors || []
+      });
+    }
+
+    const items = (data.itemSummaries || []).map(item => ({
+      title: item.title,
+      price: item.price,
+      condition: item.condition,
+      image: item.image?.imageUrl,
+      url: item.itemWebUrl
+    }));
+
+    res.json({
+      status: "success",
+      service: "eBay Browse API",
+      total: data.total || 0,
+      items
+    });
+
+  } catch (error) {
+    console.error("Errore Silvia eBay:", error.message);
+
+    res.status(500).json({
+      error: error.message
+    });
+  }
 });
 
 // =====================================
