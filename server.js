@@ -149,7 +149,7 @@ async function searchEbayCategory(token, categoryId, keyword) {
   );
 
   searchUrl.searchParams.set("q", keyword);
-  searchUrl.searchParams.set("limit", "50");
+  searchUrl.searchParams.set("limit", "200");
   searchUrl.searchParams.set("category_ids", categoryId);
   searchUrl.searchParams.set(
     "filter",
