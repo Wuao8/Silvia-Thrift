@@ -161,6 +161,71 @@ async function searchEbayCategory(token, categoryId, keyword) {
       "conditionIds:{1000},price:[..999],priceCurrency:EUR,itemLocationCountry:IT"
     );
 
+
+    async function getEbayItemDetails(token, itemId) {
+      const url = `https://api.ebay.com/buy/browse/v1/item/${encodeURIComponent(itemId)}?fieldgroups=PRODUCT`;
+
+      const response = await fetch(url, {
+        headers: {
+         Authorization: `Bearer ${token}`,
+         "X-EBAY-C-MARKETPLACE-ID": "EBAY_IT",
+         Accept: "application/json"
+        }
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        return {
+          status: "error",
+          errors: data.errors || []
+        };
+      }
+
+      return {
+        status: "success",
+        itemId: data.itemId,
+        title: data.title,
+        price: data.price,
+        condition: data.condition,
+        brand: data.brand || null,
+        description: data.shortDescription || data.description || null,
+        aspects: data.localizedAspects || [],
+        gtin: data.gtin || data.product?.gtin || [],
+        image: data.image?.imageUrl,
+        url: data.itemWebUrl,
+        seller: data.seller?.username || null,
+        shipping: data.shippingOptions || [],
+        location: data.itemLocation || null,
+        category: data.category
+      };
+    }
+
+
+    app.get("/api/ebay/item-details", async (req, res) => {
+      if (!validTestKey(req)) {
+        return res.status(401).json({ error: "Non autorizzato" });
+      }
+
+      try {
+        const itemId = req.query.itemId;
+
+        if (!itemId) {
+          return res.status(400).json({ error: "itemId mancante" });
+        }
+
+        const token = await getEbayToken();
+        const result = await getEbayItemDetails(token, itemId);
+
+        res.json(result);
+      } catch (error) {
+        res.status(500).json({
+          status: "error",
+          message: error.message
+        });
+      }
+    });
+
     const response = await fetch(searchUrl, {
       headers: {
         Authorization: `Bearer ${token}`,
