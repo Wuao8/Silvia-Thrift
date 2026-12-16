@@ -144,47 +144,66 @@ function validTestKey(req) {
 // =====================================
 
 async function searchEbayCategory(token, categoryId, keyword) {
-  const searchUrl = new URL(
-    "https://api.ebay.com/buy/browse/v1/item_summary/search"
-  );
+  const allItems = [];
+  let total = 0;
 
-  searchUrl.searchParams.set("q", keyword);
-  searchUrl.searchParams.set("limit", "200");
-  searchUrl.searchParams.set("category_ids", categoryId);
-  searchUrl.searchParams.set(
-    "filter",
-    "conditionIds:{1000},price:[..999],priceCurrency:EUR,itemLocationCountry:IT"
-  );
+  for (let offset = 0; offset < 1000; offset += 200) {
+    const searchUrl = new URL(
+      "https://api.ebay.com/buy/browse/v1/item_summary/search"
+    );
 
-  const response = await fetch(searchUrl, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "X-EBAY-C-MARKETPLACE-ID": "EBAY_IT",
-      Accept: "application/json"
+    searchUrl.searchParams.set("q", keyword);
+    searchUrl.searchParams.set("limit", "200");
+    searchUrl.searchParams.set("offset", String(offset));
+    searchUrl.searchParams.set("category_ids", categoryId);
+    searchUrl.searchParams.set(
+      "filter",
+      "conditionIds:{1000},price:[..999],priceCurrency:EUR,itemLocationCountry:IT"
+    );
+
+    const response = await fetch(searchUrl, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "X-EBAY-C-MARKETPLACE-ID": "EBAY_IT",
+        Accept: "application/json"
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return {
+        status: "error",
+        errors: data.errors || [],
+        received: allItems.length
+      };
     }
-  });
 
-  const data = await response.json();
+    total = data.total || 0;
 
-  if (!response.ok) {
-    return {
-      status: "error",
-      errors: data.errors || []
-    };
-  }
-
-  return {
-    status: "success",
-    total: data.total || 0,
-    items: (data.itemSummaries || []).map(item => ({
+    const items = (data.itemSummaries || []).map(item => ({
       title: item.title,
       price: item.price,
       condition: item.condition,
       image: item.image?.imageUrl,
       url: item.itemWebUrl
-    }))
+    }));
+
+    allItems.push(...items);
+
+    if (items.length < 200 || offset + 200 >= total) {
+      break;
+    }
+  }
+
+  return {
+    status: "success",
+    total,
+    received: allItems.length,
+    items: allItems
   };
 }
+
 
 // =====================================
 // EBAY BROWSE API - TEST SEARCH
