@@ -279,10 +279,17 @@ app.get("/api/ebay/category-audit", async (req, res) => {
 
     const categories = countLeafCategories(tree.rootCategoryNode);
     const parents = getParentCategories(tree.rootCategoryNode);
+    const topLevelCategories = (
+      tree.rootCategoryNode.childCategoryTreeNodes || []
+    ).map(node => ({
+      id: node.category.categoryId,
+      name: node.category.categoryName
+    }));
 
     res.json({
       status: "success",
       marketplace: "EBAY_IT",
+      topLevelCategories,
       categoryTreeId: treeInfo.categoryTreeId,
       categoryTreeVersion: treeInfo.categoryTreeVersion,
       totalLeafCategories: categories.length,
