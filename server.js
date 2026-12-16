@@ -202,11 +202,15 @@ async function searchEbayCategory(token, categoryId, keyword) {
     }
   }
 
+  const uniqueItems = [
+    ...new Map(allItems.map(item => [item.itemId, item])).values()
+  ];
+
   return {
     status: "success",
     total,
-    received: allItems.length,
-    items: allItems
+    received: uniqueItems.length,
+    items: uniqueItems
   };
 }
 
