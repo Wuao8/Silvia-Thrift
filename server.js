@@ -22,10 +22,7 @@ app.get("/", (req, res) => {
 });
 
 app.get("/api/health", (req, res) => {
-  res.json({
-    status: "online",
-    service: "Silvia Thrift"
-  });
+  res.json({ status: "online", service: "Silvia Thrift" });
 });
 
 app.get("/api/today", async (req, res) => {
@@ -42,9 +39,7 @@ app.get("/api/today", async (req, res) => {
     }
 
     console.error(error);
-    res.status(500).json({
-      error: "Errore nel recupero della dritta"
-    });
+    res.status(500).json({ error: "Errore nel recupero della dritta" });
   }
 });
 
@@ -59,9 +54,7 @@ app.get("/api/ebay/deletion", (req, res) => {
   const challengeCode = req.query.challenge_code;
 
   if (!challengeCode || !EBAY_ENDPOINT || !EBAY_TOKEN) {
-    return res.status(400).json({
-      error: "Configurazione eBay incompleta"
-    });
+    return res.status(400).json({ error: "Configurazione eBay incompleta" });
   }
 
   const challengeResponse = createHash("sha256")
@@ -71,8 +64,7 @@ app.get("/api/ebay/deletion", (req, res) => {
   res.status(200).json({ challengeResponse });
 });
 
-// NOTA: completare la verifica della firma X-EBAY-SIGNATURE
-// prima di considerare operativo questo webhook.
+// NOTA: completare la verifica della firma X-EBAY-SIGNATURE.
 app.post("/api/ebay/deletion", (req, res) => {
   console.log("Notifica eBay ricevuta.");
   res.sendStatus(200);
@@ -106,7 +98,7 @@ async function getEbayToken() {
     {
       method: "POST",
       headers: {
-        "Authorization": `Basic ${credentials}`,
+        Authorization: `Basic ${credentials}`,
         "Content-Type": "application/x-www-form-urlencoded"
       },
       body: new URLSearchParams({
@@ -130,7 +122,7 @@ async function getEbayToken() {
 }
 
 // =====================================
-// EBAY BROWSE API - TEST SEARCH
+// TEST KEY
 // =====================================
 
 function validTestKey(req) {
@@ -147,11 +139,60 @@ function validTestKey(req) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+// =====================================
+// FUNZIONE RICERCA EBAY
+// =====================================
+
+async function searchEbayCategory(token, categoryId, keyword) {
+  const searchUrl = new URL(
+    "https://api.ebay.com/buy/browse/v1/item_summary/search"
+  );
+
+  searchUrl.searchParams.set("q", keyword);
+  searchUrl.searchParams.set("limit", "10");
+  searchUrl.searchParams.set("category_ids", categoryId);
+  searchUrl.searchParams.set(
+    "filter",
+    "conditionIds:{1000},price:[..999],priceCurrency:EUR,itemLocationCountry:IT"
+  );
+
+  const response = await fetch(searchUrl, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "X-EBAY-C-MARKETPLACE-ID": "EBAY_IT",
+      Accept: "application/json"
+    }
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    return {
+      status: "error",
+      errors: data.errors || []
+    };
+  }
+
+  return {
+    status: "success",
+    total: data.total || 0,
+    items: (data.itemSummaries || []).map(item => ({
+      title: item.title,
+      price: item.price,
+      condition: item.condition,
+      image: item.image?.imageUrl,
+      url: item.itemWebUrl
+    }))
+  };
+}
+
+// =====================================
+// EBAY BROWSE API - TEST SEARCH
+// =====================================
+
 app.get("/api/ebay/test-search", async (req, res) => {
   if (!validTestKey(req)) {
-    return res.status(401).json({
-      error: "Accesso non autorizzato"
-    });
+    return res.status(401).json({ error: "Accesso non autorizzato" });
   }
 
   try {
@@ -161,63 +202,86 @@ app.get("/api/ebay/test-search", async (req, res) => {
       .trim()
       .slice(0, 100);
 
-    const searchUrl = new URL(
-      "https://api.ebay.com/buy/browse/v1/item_summary/search"
-    );
+    const result = await searchEbayCategory(token, "3265", keyword);
 
-    searchUrl.searchParams.set("q", keyword);
-    searchUrl.searchParams.set("limit", "10");
-    searchUrl.searchParams.set("category_ids", "3265");
-    searchUrl.searchParams.set("fieldgroups", "CATEGORY_REFINEMENTS,MATCHING_ITEMS");
-    searchUrl.searchParams.set(
-      "filter",
-      "conditionIds:{1000},price:[..999],priceCurrency:EUR,itemLocationCountry:IT"
-    );
-
-    const response = await fetch(searchUrl, {
-      headers: {
-        "Authorization": `Bearer ${token}`,
-        "X-EBAY-C-MARKETPLACE-ID": "EBAY_IT",
-        "Accept": "application/json"
-      }
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      console.error("Errore Browse API:", data);
-
-      return res.status(response.status).json({
-        error: "Ricerca eBay non riuscita",
-        ebayErrors: data.errors || []
-      });
+    if (result.status === "error") {
+      return res.status(502).json(result);
     }
-
-    const items = (data.itemSummaries || []).map(item => ({
-      title: item.title,
-      price: item.price,
-      condition: item.condition,
-      image: item.image?.imageUrl,
-      url: item.itemWebUrl
-    }));
 
     res.json({
       status: "success",
       service: "eBay Browse API",
-      categoryDistributions: data.refinement?.categoryDistributions || [],
-      total: data.total || 0,
-      items
+      total: result.total,
+      items: result.items
     });
 
   } catch (error) {
     console.error("Errore Silvia eBay:", error.message);
-
-    res.status(500).json({
-      error: error.message
-    });
+    res.status(500).json({ error: error.message });
   }
 });
 
+// =====================================
+// RICERCA SETTORIALE - PRIMA PROVA
+// =====================================
+
+app.get("/api/ebay/sector-search", async (req, res) => {
+  if (!validTestKey(req)) {
+    return res.status(401).json({ error: "Accesso non autorizzato" });
+  }
+
+  try {
+    const token = await getEbayToken();
+
+    const sectors = [
+      {
+        name: "Informatica",
+        categoryId: "58058",
+        keyword: "informatica"
+      },
+      {
+        name: "Abbigliamento e accessori",
+        categoryId: "11450",
+        keyword: "abbigliamento"
+      }
+    ];
+
+    const results = [];
+
+    for (const sector of sectors) {
+      const result = await searchEbayCategory(
+        token,
+        sector.categoryId,
+        sector.keyword
+      );
+
+      results.push({
+        sector: sector.name,
+        categoryId: sector.categoryId,
+        ...result
+      });
+    }
+
+    res.json({
+      status: "success",
+      service: "Silvia Thrift - ricerca settoriale",
+      filters: {
+        condition: "Nuovo",
+        location: "Italia",
+        maximumPrice: "999 EUR"
+      },
+      sectors: results
+    });
+
+  } catch (error) {
+    console.error("Errore ricerca settoriale:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// =====================================
+// CATEGORY AUDIT
+// =====================================
 
 function countLeafCategories(node, result = []) {
   if (!node) return result;
@@ -236,11 +300,29 @@ function countLeafCategories(node, result = []) {
   return result;
 }
 
+function getParentCategories(node, result = []) {
+  if (!node) return result;
+
+  const children = node.childCategoryTreeNodes || [];
+
+  if (node.category && children.length > 0) {
+    result.push({
+      id: node.category.categoryId,
+      name: node.category.categoryName,
+      subcategories: children.length
+    });
+  }
+
+  for (const child of children) {
+    getParentCategories(child, result);
+  }
+
+  return result;
+}
+
 app.get("/api/ebay/category-audit", async (req, res) => {
   if (!validTestKey(req)) {
-    return res.status(401).json({
-      error: "Accesso non autorizzato"
-    });
+    return res.status(401).json({ error: "Accesso non autorizzato" });
   }
 
   try {
@@ -248,11 +330,7 @@ app.get("/api/ebay/category-audit", async (req, res) => {
 
     const treeResponse = await fetch(
       "https://api.ebay.com/commerce/taxonomy/v1/get_default_category_tree_id?marketplace_id=EBAY_IT",
-      {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      }
+      { headers: { Authorization: `Bearer ${token}` } }
     );
 
     const treeInfo = await treeResponse.json();
@@ -279,6 +357,7 @@ app.get("/api/ebay/category-audit", async (req, res) => {
 
     const categories = countLeafCategories(tree.rootCategoryNode);
     const parents = getParentCategories(tree.rootCategoryNode);
+
     const topLevelCategories = (
       tree.rootCategoryNode.childCategoryTreeNodes || []
     ).map(node => ({
@@ -304,28 +383,6 @@ app.get("/api/ebay/category-audit", async (req, res) => {
     });
   }
 });
-
-
-function getParentCategories(node, result = []) {
-  if (!node) return result;
-
-  const children = node.childCategoryTreeNodes || [];
-
-  if (node.category && children.length > 0) {
-    result.push({
-      id: node.category.categoryId,
-      name: node.category.categoryName,
-      subcategories: children.length
-    });
-  }
-
-  for (const child of children) {
-    getParentCategories(child, result);
-  }
-
-  return result;
-}
-
 
 // =====================================
 // SERVER
