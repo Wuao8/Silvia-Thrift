@@ -182,11 +182,17 @@ async function searchEbayCategory(token, categoryId, keyword) {
     total = data.total || 0;
 
     const items = (data.itemSummaries || []).map(item => ({
+      itemId: item.itemId,
       title: item.title,
       price: item.price,
       condition: item.condition,
       image: item.image?.imageUrl,
-      url: item.itemWebUrl
+      url: item.itemWebUrl,
+      brand: item.brand || null,
+      seller: item.seller?.username || null,
+      shipping: item.shippingOptions?.[0]?.shippingCost || null,
+      location: item.itemLocation?.city || null,
+      categoryId: item.categories?.[0]?.categoryId || categoryId
     }));
 
     allItems.push(...items);
