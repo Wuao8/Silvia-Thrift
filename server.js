@@ -562,7 +562,7 @@ app.get("/api/ebay/test-selector", async (req, res) => {
       .filter(item => item.price?.currency === "EUR")
       .filter(item => Number(item.price.value) > 0)
       .filter(item => item.image && item.url)
-      .slice(0, 10);
+      .slice(0, 20);
 
     const evaluated = [];
 
