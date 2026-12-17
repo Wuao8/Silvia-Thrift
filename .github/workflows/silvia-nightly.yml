@@ -1,0 +1,48 @@
+
+name: Silvia Thrift - Ricerca notturna
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Scarica repository
+        uses: actions/checkout@v4
+
+      - name: Esegui ricerca eBay
+        env:
+          EBAY_TEST_KEY: ${{ secrets.EBAY_TEST_KEY }}
+        run: |
+          curl -fsS \
+            "https://aivlis.onrender.com/api/ebay/run-selector" \
+            -H "x-test-key: $EBAY_TEST_KEY" \
+            -o result.json
+
+      - name: Salva la nuova dritta
+        run: |
+          if [ "$(jq -r '.selected.status // empty' result.json)" = "success" ]; then
+            jq '.selected' result.json > public/daily.json
+            echo "Nuova dritta salvata."
+          else
+            echo "Nessuna nuova occasione. Mantengo la dritta precedente."
+          fi
+
+      - name: Pubblica su GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/daily.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Aggiorna dritta giornaliera Silvia"
+            git push
+          else
+            echo "Nessuna modifica da pubblicare."
+          fi
