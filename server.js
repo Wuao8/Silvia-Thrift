@@ -302,17 +302,47 @@ async function compareEbayPrices(token, item) {
     };
   }
 
+    const normalize = text =>
+    (text || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+
+  const originalTitle = normalize(item.title);
+
   const comparisons = (data.itemSummaries || [])
     .filter(result => result.itemId !== item.itemId)
     .filter(result => result.price?.currency === "EUR")
-    .map(result => ({
-      itemId: result.itemId,
-      title: result.title,
-      price: Number(result.price.value),
-      url: result.itemWebUrl,
-      image: result.image?.imageUrl
-    }))
-    .filter(result => Number.isFinite(result.price))
+    .map(result => {
+      const title = normalize(result.title);
+
+      const words = originalTitle
+        .split(" ")
+        .filter(word => word.length >= 3);
+
+      const matchingWords = words.filter(word =>
+        title.includes(word)
+      );
+
+      const similarity = words.length
+        ? matchingWords.length / words.length
+        : 0;
+
+      return {
+        itemId: result.itemId,
+        title: result.title,
+        price: Number(result.price.value),
+        url: result.itemWebUrl,
+        image: result.image?.imageUrl,
+        similarity
+      };
+    })
+    .filter(result =>
+      Number.isFinite(result.price) &&
+      result.similarity >= 0.6
+    )
     .sort((a, b) => a.price - b.price);
 
   const prices = comparisons.map(result => result.price);
