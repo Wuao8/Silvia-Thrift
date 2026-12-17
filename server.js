@@ -326,14 +326,34 @@ async function compareEbayPrices(token, item) {
         ) / 2
     : null;
 
+  
+  const purchasePrice = Number(item.price?.value);
+
+  const reliable = comparisons.length >= 3 && median !== null;
+  
+  const savings = reliable
+    ? median - purchasePrice
+    : null;
+
+  const discountPercent = reliable && median > 0
+    ? Number(((savings / median) * 100).toFixed(2))
+    : null;
+
   return {
     status: "success",
     searchTerm,
     totalFound: data.total || 0,
     comparableCount: comparisons.length,
-    medianPrice: median,
+    reliable,
+    purchasePrice,
+    referencePrice: median,
+    minPrice: prices.length ? prices[0] : null,
+    maxPrice: prices.length ? prices[prices.length - 1] : null,
+    savings: savings !== null ? Number(savings.toFixed(2)) : null,
+    discountPercent,
     comparisons
   };
+
 }
 
 
