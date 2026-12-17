@@ -541,6 +541,87 @@ app.get("/api/ebay/sector-search", async (req, res) => {
   }
 });
 
+
+
+
+app.get("/api/ebay/test-selector", async (req, res) => {
+  if (!validTestKey(req)) {
+    return res.status(401).json({ error: "Accesso non autorizzato" });
+  }
+
+  try {
+    const token = await getEbayToken();
+
+    const search = await searchEbayCategory(
+      token,
+      "58058",
+      "informatica"
+    );
+
+    const candidates = (search.items || [])
+      .filter(item => item.price?.currency === "EUR")
+      .filter(item => Number(item.price.value) > 0)
+      .filter(item => item.image && item.url)
+      .slice(0, 10);
+
+    const evaluated = [];
+
+    for (const candidate of candidates) {
+      const details = await getEbayItemDetails(
+        token,
+        candidate.itemId
+      );
+
+      if (details.status !== "success") continue;
+
+      const comparison = await compareEbayPrices(
+        token,
+        details
+      );
+
+      if (
+        comparison.status !== "success" ||
+        !comparison.reliable ||
+        comparison.comparableCount < 3 ||
+        comparison.discountPercent === null ||
+        comparison.discountPercent < 30
+      ) {
+        continue;
+      }
+
+      evaluated.push({
+        title: details.title,
+        purchasePrice: comparison.purchasePrice,
+        referencePrice: comparison.referencePrice,
+        savings: comparison.savings,
+        discountPercent: comparison.discountPercent,
+        comparableCount: comparison.comparableCount,
+        image: details.image,
+        url: details.url,
+        seller: details.seller
+      });
+    }
+
+    evaluated.sort(
+      (a, b) => b.discountPercent - a.discountPercent
+    );
+
+    res.json({
+      status: "success",
+      service: "Silvia Thrift - test selector TECH",
+      candidatesChecked: candidates.length,
+      opportunitiesFound: evaluated.length,
+      minimumDiscount: "30%",
+      opportunities: evaluated
+    });
+
+  } catch (error) {
+    console.error("Errore test selector:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
 // =====================================
 // CATEGORY AUDIT
 // =====================================
