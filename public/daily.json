@@ -1,6 +1,21 @@
 
 {
-  "status": "empty",
-  "message": "Oggi non ho trovato niente di interessante, ma sicuramente domani andrà meglio!"
+  "status": "success",
+  "message": "Ecco la dritta di oggi!",
+  "title": "MSI MAG X870E Tomahawk WiFi scheda madre ATX AM5 Ryzen 9000 DDR5 8400+ PCIe 5.0",
+  "price": 279.99,
+  "referencePrice": 487.32,
+  "savings": 207.33,
+  "discountPercent": 42.54,
+  "comparableCount": 19,
+  "image": "https://i.ebayimg.com/images/g/un4AAeSw1aNq1Pg9/s-l1600.jpg",
+  "url": "https://www.ebay.it/itm/366743095046",
+  "seller": "tech.storee",
+  "condition": "Nuovo",
+  "location": {
+    "city": "SALERNO,72",
+    "postalCode": "80***",
+    "country": "IT"
+  },
+  "date": "2026-12-17T17:18:42.663Z"
 }
-
