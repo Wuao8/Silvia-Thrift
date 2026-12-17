@@ -143,6 +143,7 @@ function validTestKey(req) {
 // FUNZIONE RICERCA EBAY
 // =====================================
 
+
 async function searchEbayCategory(token, categoryId, keyword) {
   const allItems = [];
   let total = 0;
@@ -160,10 +161,61 @@ async function searchEbayCategory(token, categoryId, keyword) {
       "filter",
       "conditionIds:{1000},price:[..999],priceCurrency:EUR,itemLocationCountry:IT"
     );
+
+    const response = await fetch(searchUrl, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "X-EBAY-C-MARKETPLACE-ID": "EBAY_IT",
+        Accept: "application/json"
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return {
+        status: "error",
+        errors: data.errors || [],
+        received: allItems.length
+      };
+    }
+
+    total = data.total || 0;
+
+    const items = (data.itemSummaries || []).map(item => ({
+      itemId: item.itemId,
+      title: item.title,
+      price: item.price,
+      condition: item.condition,
+      image: item.image?.imageUrl,
+      url: item.itemWebUrl,
+      brand: item.brand || null,
+      seller: item.seller?.username || null,
+      shipping: item.shippingOptions?.[0]?.shippingCost || null,
+      location: item.itemLocation?.city || null,
+      categoryId: item.categories?.[0]?.categoryId || categoryId
+    }));
+
+    allItems.push(...items);
+
+    if (items.length < 200 || offset + 200 >= total) {
+      break;
+    }
   }
 
+  const uniqueItems = [
+    ...new Map(allItems.map(item => [item.itemId, item])).values()
+  ];
 
-    async function getEbayItemDetails(token, itemId) {
+  return {
+    status: "success",
+    total,
+    received: uniqueItems.length,
+    items: uniqueItems
+  };
+}
+
+async function getEbayItemDetails(token, itemId) {
       const url = `https://api.ebay.com/buy/browse/v1/item/${encodeURIComponent(itemId)}?fieldgroups=PRODUCT`;
 
       const response = await fetch(url, {
@@ -227,58 +279,8 @@ async function searchEbayCategory(token, categoryId, keyword) {
       }
     });
 
-    const response = await fetch(searchUrl, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "X-EBAY-C-MARKETPLACE-ID": "EBAY_IT",
-        Accept: "application/json"
-      }
-    });
+   
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      return {
-        status: "error",
-        errors: data.errors || [],
-        received: allItems.length
-      };
-    }
-
-    total = data.total || 0;
-
-    const items = (data.itemSummaries || []).map(item => ({
-      itemId: item.itemId,
-      title: item.title,
-      price: item.price,
-      condition: item.condition,
-      image: item.image?.imageUrl,
-      url: item.itemWebUrl,
-      brand: item.brand || null,
-      seller: item.seller?.username || null,
-      shipping: item.shippingOptions?.[0]?.shippingCost || null,
-      location: item.itemLocation?.city || null,
-      categoryId: item.categories?.[0]?.categoryId || categoryId
-    }));
-
-    allItems.push(...items);
-
-    if (items.length < 200 || offset + 200 >= total) {
-      break;
-    }
-  }
-
-  const uniqueItems = [
-    ...new Map(allItems.map(item => [item.itemId, item])).values()
-  ];
-
-  return {
-    status: "success",
-    total,
-    received: uniqueItems.length,
-    items: uniqueItems
-  };
-  }
 
 
 // =====================================
