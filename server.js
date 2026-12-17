@@ -160,6 +160,7 @@ async function searchEbayCategory(token, categoryId, keyword) {
       "filter",
       "conditionIds:{1000},price:[..999],priceCurrency:EUR,itemLocationCountry:IT"
     );
+  }
 
 
     async function getEbayItemDetails(token, itemId) {
@@ -277,7 +278,7 @@ async function searchEbayCategory(token, categoryId, keyword) {
     received: uniqueItems.length,
     items: uniqueItems
   };
-}
+  }
 
 
 // =====================================
