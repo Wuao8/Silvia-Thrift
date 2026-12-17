@@ -504,12 +504,8 @@ app.get("/api/ebay/sector-search", async (req, res) => {
         name: "Informatica",
         categoryId: "58058",
         keyword: "informatica"
-      },
-      {
-        name: "Abbigliamento e accessori",
-        categoryId: "11450",
-        keyword: "abbigliamento"
       }
+      
     ];
 
     const results = [];
