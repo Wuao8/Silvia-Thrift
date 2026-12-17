@@ -622,6 +622,111 @@ app.get("/api/ebay/test-selector", async (req, res) => {
 });
 
 
+
+app.get("/api/ebay/run-selector", async (req, res) => {
+  if (!validTestKey(req)) {
+    return res.status(401).json({ error: "Accesso non autorizzato" });
+  }
+
+  try {
+    const token = await getEbayToken();
+
+    const search = await searchEbayCategory(
+      token,
+      "58058",
+      "informatica"
+    );
+
+    const candidates = (search.items || [])
+      .filter(item => item.price?.currency === "EUR")
+      .filter(item => Number(item.price.value) > 0)
+      .filter(item => Number(item.price.value) <= 999)
+      .filter(item => item.image && item.url)
+      .slice(0, 20);
+
+    const evaluated = [];
+
+    for (const candidate of candidates) {
+      const details = await getEbayItemDetails(
+        token,
+        candidate.itemId
+      );
+
+      if (details.status !== "success") continue;
+      if (details.condition !== "Nuovo") continue;
+      if (details.location?.country !== "IT") continue;
+      if (!details.image || !details.url) continue;
+
+      const comparison = await compareEbayPrices(
+        token,
+        details
+      );
+
+      if (
+        comparison.status !== "success" ||
+        !comparison.reliable ||
+        comparison.comparableCount < 3 ||
+        comparison.discountPercent === null ||
+        comparison.discountPercent < 30
+      ) {
+        continue;
+      }
+
+      evaluated.push({
+        title: details.title,
+        price: comparison.purchasePrice,
+        referencePrice: comparison.referencePrice,
+        savings: comparison.savings,
+        discountPercent: comparison.discountPercent,
+        comparableCount: comparison.comparableCount,
+        image: details.image,
+        url: details.url,
+        seller: details.seller,
+        condition: details.condition,
+        location: details.location,
+        date: new Date().toISOString()
+      });
+    }
+
+    evaluated.sort(
+      (a, b) => b.discountPercent - a.discountPercent
+    );
+
+    const dailyTip = evaluated.length > 0
+      ? {
+          status: "success",
+          message: "Ecco la dritta di oggi!",
+          ...evaluated[0]
+        }
+      : {
+          status: "empty",
+          message: "Oggi non ho trovato niente di interessante, ma sicuramente domani andrà meglio!"
+        };
+
+    const file = path.join(__dirname, "public", "daily.json");
+
+    await writeFile(
+      file,
+      JSON.stringify(dailyTip, null, 2),
+      "utf8"
+    );
+
+    res.json({
+      status: "success",
+      candidatesChecked: candidates.length,
+      opportunitiesFound: evaluated.length,
+      selected: evaluated.length > 0 ? dailyTip : null,
+      dailyFileUpdated: true
+    });
+
+  } catch (error) {
+    console.error("Errore run selector:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
+
 // =====================================
 // CATEGORY AUDIT
 // =====================================
