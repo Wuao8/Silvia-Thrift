@@ -255,6 +255,89 @@ async function getEbayItemDetails(token, itemId) {
     }
 
 
+
+async function compareEbayPrices(token, item) {
+  const aspects = item.aspects || [];
+
+  const modelAspect = aspects.find(
+    a => a.name?.toLowerCase() === "modello"
+  );
+
+  const searchTerm = (
+    modelAspect?.value || item.title || ""
+  ).trim().slice(0, 100);
+
+  if (!searchTerm) {
+    return {
+      status: "error",
+      message: "Modello non disponibile"
+    };
+  }
+
+  const searchUrl = new URL(
+    "https://api.ebay.com/buy/browse/v1/item_summary/search"
+  );
+
+  searchUrl.searchParams.set("q", searchTerm);
+  searchUrl.searchParams.set("limit", "50");
+  searchUrl.searchParams.set(
+    "filter",
+    "conditionIds:{1000},priceCurrency:EUR,itemLocationCountry:IT"
+  );
+
+  const response = await fetch(searchUrl, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "X-EBAY-C-MARKETPLACE-ID": "EBAY_IT",
+      Accept: "application/json"
+    }
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    return {
+      status: "error",
+      errors: data.errors || []
+    };
+  }
+
+  const comparisons = (data.itemSummaries || [])
+    .filter(result => result.itemId !== item.itemId)
+    .filter(result => result.price?.currency === "EUR")
+    .map(result => ({
+      itemId: result.itemId,
+      title: result.title,
+      price: Number(result.price.value),
+      url: result.itemWebUrl,
+      image: result.image?.imageUrl
+    }))
+    .filter(result => Number.isFinite(result.price))
+    .sort((a, b) => a.price - b.price);
+
+  const prices = comparisons.map(result => result.price);
+
+  const median = prices.length
+    ? prices.length % 2
+      ? prices[Math.floor(prices.length / 2)]
+      : (
+          prices[prices.length / 2 - 1] +
+          prices[prices.length / 2]
+        ) / 2
+    : null;
+
+  return {
+    status: "success",
+    searchTerm,
+    totalFound: data.total || 0,
+    comparableCount: comparisons.length,
+    medianPrice: median,
+    comparisons
+  };
+}
+
+
+
     app.get("/api/ebay/item-details", async (req, res) => {
       if (!validTestKey(req)) {
         return res.status(401).json({ error: "Non autorizzato" });
@@ -278,6 +361,42 @@ async function getEbayItemDetails(token, itemId) {
         });
       }
     });
+
+
+
+app.get("/api/ebay/compare-prices", async (req, res) => {
+  if (!validTestKey(req)) {
+    return res.status(401).json({ error: "Non autorizzato" });
+  }
+
+  try {
+    const itemId = req.query.itemId;
+
+    if (!itemId) {
+      return res.status(400).json({ error: "itemId mancante" });
+    }
+
+    const token = await getEbayToken();
+    const item = await getEbayItemDetails(token, itemId);
+
+    if (item.status === "error") {
+      return res.status(502).json(item);
+    }
+
+    const result = await compareEbayPrices(token, item);
+
+    res.json({
+      product: item.title,
+      purchasePrice: item.price,
+      comparison: result
+    });
+
+  } catch (error) {
+    console.error("Errore confronto prezzi:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 
    
 
