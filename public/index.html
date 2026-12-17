@@ -80,7 +80,8 @@ h1 {
 
 .product h2 {
     font-size: 21px;
-    margin: 5px 0 15px;
+    margin: 5px 0 20px;
+    line-height: 1.4;
 }
 
 .price {
@@ -89,22 +90,38 @@ h1 {
     font-weight: bold;
 }
 
+.reference {
+    color: #aaa;
+    font-size: 14px;
+    margin-top: 13px;
+}
+
+.savings {
+    color: #8cba9a;
+    font-size: 15px;
+    margin-top: 10px;
+    font-weight: bold;
+}
+
+.discount {
+    display: inline-block;
+    color: #8cba9a;
+    border: 1px solid #587b63;
+    padding: 7px 12px;
+    margin-top: 14px;
+    font-size: 13px;
+    letter-spacing: 1px;
+}
+
 .condition {
     color: #8cba9a;
     font-size: 11px;
-    margin-top: 12px;
-}
-
-.explanation {
-    line-height: 1.6;
-    color: #ccc;
-    margin-top: 20px;
-    font-size: 14px;
+    margin-top: 18px;
 }
 
 .market {
     color: #aaa;
-    font-size: 13px;
+    font-size: 12px;
     margin-top: 12px;
 }
 
@@ -158,7 +175,7 @@ footer {
     <div>
         <h1>SILVIA THRIFT</h1>
         <div class="subtitle">AI DISCOVERY</div>
-        <div class="status">●SYSTEM ONLINE</div>
+        <div class="status">● SYSTEM ONLINE</div>
     </div>
 </header>
 
@@ -188,20 +205,46 @@ async function loadDiscovery() {
             content.innerHTML = `
                 <div class="empty">
                     <img src="robot-sad.png" alt="Silvia triste">
-                    <p>Oggi non ho trovato niente di interessante,
-                    ma sicuramente domani andrà meglio!</p>
+                    <p>${safe(data.message || "Oggi nessuna dritta disponibile.")}</p>
                 </div>`;
             return;
         }
 
+        const euro = value =>
+            Number(value).toLocaleString("it-IT", {
+                style: "currency",
+                currency: "EUR"
+            });
+
         content.innerHTML = `
             <div class="product">
-                <img src="${safe(data.image)}" alt="Prodotto">
+                <img src="${safe(data.image)}" alt="${safe(data.title)}">
                 <h2>${safe(data.title)}</h2>
-                <div class="price">${safe(data.price)}</div>
-                <div class="condition">CONDIZIONE: NUOVO</div>
-                <div class="explanation">${safe(data.reason)}</div>
-                <div class="market">${safe(data.market_value || "")}</div>
+
+                <div class="section">PREZZO DELL'ANNUNCIO</div>
+                <div class="price">${euro(data.price)}</div>
+
+                <div class="reference">
+                    Prezzo di riferimento: ${euro(data.referencePrice)}
+                </div>
+
+                <div class="savings">
+                    Risparmio teorico: ${euro(data.savings)}
+                </div>
+
+                <div class="discount">
+                    -${Number(data.discountPercent).toFixed(2)}%
+                </div>
+
+                <div class="condition">
+                    CONDIZIONE: ${safe(data.condition || "Nuovo")}
+                </div>
+
+                <div class="market">
+                    Confronto basato su ${Number(data.comparableCount)} annunci comparabili.
+                    Prezzi richiesti su eBay, non prezzi di vendita verificati.
+                </div>
+
                 <a class="link" href="${safe(data.url)}"
                    target="_blank" rel="noopener">
                    APRI INSERZIONE EBAY ↗
@@ -227,4 +270,3 @@ loadDiscovery();
 </script>
 </body>
 </html>
-
