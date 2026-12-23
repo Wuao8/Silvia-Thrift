@@ -565,6 +565,7 @@ app.get("/api/ebay/test-selector", async (req, res) => {
       .slice(0, 20);
 
     const evaluated = [];
+    
 
     for (const candidate of candidates) {
       const details = await getEbayItemDetails(
@@ -645,6 +646,9 @@ app.get("/api/ebay/run-selector", async (req, res) => {
       .slice(0, 20);
 
     const evaluated = [];
+    let rejected = 0;
+    let reliableComparisons = 0;
+    let validOpportunities = 0;
 
     for (const candidate of candidates) {
       const details = await getEbayItemDetails(
@@ -652,15 +656,38 @@ app.get("/api/ebay/run-selector", async (req, res) => {
         candidate.itemId
       );
 
-      if (details.status !== "success") continue;
-      if (details.condition !== "Nuovo") continue;
-      if (details.location?.country !== "IT") continue;
-      if (!details.image || !details.url) continue;
+      if (details.status !== "success") {
+        rejected++;
+        continue;
+      }
+
+      if (details.condition !== "Nuovo") {
+        rejected++;
+        continue;
+      }
+
+      if (details.location?.country !== "IT") {
+        rejected++;
+        continue;
+      }
+
+      if (!details.image || !details.url) {
+        rejected++;
+        continue;
+      }
 
       const comparison = await compareEbayPrices(
         token,
         details
       );
+
+      if (
+        comparison.status === "success" &&
+        comparison.reliable &&
+        comparison.comparableCount >= 3
+       ){
+        reliableComparisons++;
+       }
 
       if (
         comparison.status !== "success" ||
@@ -671,7 +698,8 @@ app.get("/api/ebay/run-selector", async (req, res) => {
       ) {
         continue;
       }
-
+      
+      validOpportunities++;
       evaluated.push({
         title: details.title,
         price: comparison.purchasePrice,
@@ -716,7 +744,14 @@ app.get("/api/ebay/run-selector", async (req, res) => {
       candidatesChecked: candidates.length,
       opportunitiesFound: evaluated.length,
       selected: evaluated.length > 0 ? dailyTip : null,
-      dailyFileUpdated: true
+      dailyFileUpdated: true,
+      diagnostics: {
+        candidatesReceived: search.received,
+        candidatesChecked: candidates.length,
+        rejected,
+        reliableComparisons,
+        validOpportunities
+      }
     });
 
   } catch (error) {
