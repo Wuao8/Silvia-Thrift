@@ -643,7 +643,7 @@ app.get("/api/ebay/run-selector", async (req, res) => {
       .filter(item => Number(item.price.value) > 0)
       .filter(item => Number(item.price.value) <= 999)
       .filter(item => item.image && item.url)
-      .slice(0, 20);
+      .slice(0, 40);
 
     const evaluated = [];
     let rejected = 0;
